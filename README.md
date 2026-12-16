@@ -2,7 +2,7 @@
 
 Website đọc **manga / manhua / manhwa**: ai cũng có thể đăng ký, đăng truyện và đăng chương. Có bán chương bằng xu, và trang quản trị đầy đủ cho admin.
 
-Công nghệ: Node.js (>= 22.13) + Express + SQLite có sẵn trong Node (`node:sqlite`) + sharp (xử lý ảnh). Không cần cài database riêng.
+Công nghệ: Node.js (>= 22.13) + Express + SQLite có sẵn trong Node (`node:sqlite`) + sharp (xử lý ảnh, không bắt buộc). Không cần cài database riêng.
 
 ## Tính năng
 
@@ -98,6 +98,60 @@ Máy phải **bật 24/24** và mạng nhà phải có **IP công khai**.
 Lưu ý:
 - Nếu IP nhà mạng thay đổi (IP động), phải sửa lại bản ghi A trên Yunamo.
 - Nhớ cho phép cổng 80/443 trong Windows Firewall.
+
+## Chạy trên điện thoại Android (Termux)
+
+1. Cài **Termux** từ **F-Droid** (https://f-droid.org/packages/com.termux/). Bản trên CH Play đã cũ, không dùng được.
+2. Mở Termux, gõ lần lượt:
+   ```
+   pkg update -y && pkg install -y nodejs-lts git
+   node -v
+   ```
+   `node -v` phải từ **22.13** trở lên. Nếu thấp hơn, chạy `pkg install -y nodejs`.
+3. Tải code và chạy:
+   ```
+   git clone https://github.com/sowncuutosothiende-droid/RVManhwa
+   cd RVManhwa
+   ./chay-web.sh
+   ```
+   Thư viện nén ảnh `sharp` thường không cài được trên Android. Khi đó web **tự chuyển sang lưu ảnh gốc** (không nén) và vẫn chạy bình thường.
+4. Mở trình duyệt trên điện thoại, vào http://localhost:3000 và đăng ký ngay để thành admin.
+5. Giữ cho web không bị tắt:
+   - Chạy `termux-wake-lock` trong Termux.
+   - Vào Cài đặt Android → Ứng dụng → Termux → Pin → **Không hạn chế**.
+   - Cắm sạc, để điện thoại dùng **WiFi nhà** (mạng 4G không trỏ tên miền vào được).
+
+Lần sau mở Termux, chỉ cần `cd RVManhwa && ./chay-web.sh`. Cập nhật code mới bằng `git pull`.
+
+**Trỏ tên miền về điện thoại:**
+- Làm như phần "Trỏ tên miền" ở trên, nhưng Termux không mở được cổng 80/443.
+- Trên modem, chuyển cổng **80 → 8080** và **443 → 8443** về IP của điện thoại. Nên đặt IP cố định cho điện thoại trong modem (DHCP reservation).
+- Chạy thêm một phiên Termux (vuốt từ cạnh trái → New session):
+  ```
+  pkg install -y caddy
+  cd RVManhwa && caddy run --config Caddyfile.android
+  ```
+
+## Thuê host riêng chạy Node
+
+Web này cần một máy chủ chạy được **Node.js 22.13+** liên tục và có **ổ đĩa lưu lâu dài**. Các lựa chọn:
+
+| Loại | Giá tham khảo | Ghi chú |
+|---|---|---|
+| **VPS** (Vietnix, AZDIGI, Tino, DigitalOcean, Vultr...) | ~50–150k đ/tháng | Khuyên dùng. Toàn quyền, ổ đĩa riêng. Cài Node + Caddy, trỏ bản ghi A về IP VPS là xong |
+| **Oracle Cloud Free Tier** | Miễn phí | Máy ảo miễn phí vĩnh viễn, cấu hình khá. Đăng ký cần thẻ Visa/Mastercard để xác minh |
+| **Render / Railway / Fly.io** | ~7 USD/tháng trở lên | Dễ deploy từ GitHub. Phải mua thêm ổ đĩa, gói miễn phí mất dữ liệu khi khởi động lại |
+| **Hosting cPanel có "Setup Node.js App"** | Rẻ | Chỉ dùng được nếu có Node **22.13+**. Nhiều nơi mới có Node 18/20, khi đó web **không chạy**. Hỏi nhà cung cấp trước khi mua |
+
+Cài trên VPS Ubuntu (đăng nhập SSH):
+```
+curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
+sudo apt install -y nodejs git caddy
+git clone https://github.com/sowncuutosothiende-droid/RVManhwa && cd RVManhwa && npm install --omit=dev
+sudo npm install -g pm2 && pm2 start npm --name truyen -- start && pm2 save && pm2 startup
+sudo cp Caddyfile /etc/caddy/Caddyfile && sudo systemctl restart caddy
+```
+Cuối cùng, trên Yunamo thêm bản ghi **A** `@` trỏ về IP của VPS.
 
 ## Biến môi trường
 

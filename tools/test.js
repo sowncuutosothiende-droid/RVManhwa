@@ -35,6 +35,7 @@ class Client {
 const png = (w, h, color) => sharp({ create: { width: w, height: h, channels: 3, background: color } }).png().toBuffer();
 const ok = (r, msg) => { assert.ok(r.status >= 200 && r.status < 300, `${msg}: ${r.status} ${JSON.stringify(r.data)}`); return r.data; };
 const step = (s) => console.log('  ✔', s);
+const NOSHARP = process.env.NO_SHARP === '1';
 
 async function startServer() {
   const p = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', path.join(__dirname, '..', 'server.js')], {
@@ -73,7 +74,7 @@ async function stopServer(p) {
     const s = ok(await bob.req('POST', '/api/series', undefined, { form: fd }), 'create series').series;
     assert.equal(s.slug, 'thien-tong-ky'); step('bob đăng truyện, slug tiếng Việt: ' + s.slug);
     const cov = await anon.req('GET', s.cover, undefined, { raw: true });
-    assert.equal(cov.headers.get('content-type'), 'image/webp'); step('ảnh bìa được nén sang WebP');
+    assert.equal(cov.headers.get('content-type'), NOSHARP ? 'image/png' : 'image/webp'); step(NOSHARP ? 'ảnh bìa giữ nguyên (chế độ không sharp)' : 'ảnh bìa được nén sang WebP');
 
     // Chương miễn phí: 3 ảnh, 1 ảnh dải dài 800x9000 -> bị cắt
     const ch = new FormData();
@@ -82,7 +83,7 @@ async function stopServer(p) {
     ch.append('pages', new Blob([await png(800, 9000, '#264653')], { type: 'image/png' }), '2.png');
     ch.append('pages', new Blob([await png(1600, 2000, '#f4a261')], { type: 'image/png' }), '3.png');
     const c1 = ok(await bob.req('POST', `/api/series/${s.id}/chapters`, undefined, { form: ch }), 'chapter 1');
-    assert.equal(c1.pages, 5); step(`chương 1: 3 ảnh -> ${c1.pages} trang (dải dài 9000px được cắt làm 3)`);
+    assert.equal(c1.pages, NOSHARP ? 3 : 5); step(`chương 1: 3 ảnh -> ${c1.pages} trang${NOSHARP ? '' : ' (dải dài 9000px được cắt làm 3)'}`);
     const dup = new FormData(); dup.set('number', '1'); dup.append('pages', new Blob([await png(10, 10, '#000')], { type: 'image/png' }), 'x.png');
     assert.equal((await bob.req('POST', `/api/series/${s.id}/chapters`, undefined, { form: dup })).status, 409); step('trùng số chương bị chặn');
     const bad = new FormData(); bad.set('number', '9'); bad.append('pages', new Blob([Buffer.from('khong phai anh')], { type: 'image/png' }), 'x.png');
@@ -100,7 +101,7 @@ async function stopServer(p) {
     assert.equal(found.total, 1); step('tìm không dấu "thien tong" ra "Thiên Tông Ký"');
     assert.equal(ok(await anon.get('/api/series?genre=tu-tien'), 'genre').total, 1); step('lọc theo thể loại');
     const r1 = ok(await anon.get(`/api/chapters/${c1.id}`), 'read 1');
-    assert.equal(r1.pages.length, 5); assert.equal(r1.next, c2.id);
+    assert.equal(r1.pages.length, NOSHARP ? 3 : 5); assert.equal(r1.next, c2.id);
     const pg = await anon.req('GET', r1.pages[0].url, undefined, { raw: true });
     assert.equal(pg.status, 200); assert.match(pg.headers.get('cache-control'), /public/); step('đọc chương miễn phí, ảnh cache công khai');
     const r2 = ok(await anon.get(`/api/chapters/${c2.id}`), 'read 2 anon');
@@ -174,7 +175,7 @@ async function stopServer(p) {
     const perf = ok(await admin.get('/api/admin/perf'), 'perf');
     assert.ok(perf.requests > 10);
     for (const tool of ['clear-cache', 'optimize-db', 'clean-sessions', 'clean-files']) ok(await admin.post('/api/admin/perf/' + tool), tool);
-    assert.equal(ok(await anon.get('/api/chapters/' + c1.id), 'still readable').pages.length, 5);
+    assert.equal(ok(await anon.get('/api/chapters/' + c1.id), 'still readable').pages.length, NOSHARP ? 3 : 5);
     step('công cụ chống lag chạy được, không làm hỏng dữ liệu');
     assert.ok(ok(await admin.get('/api/admin/logs'), 'logs').items.length >= 5); step('nhật ký admin ghi lại thao tác');
 
