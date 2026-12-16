@@ -170,8 +170,8 @@ const needLogin = () => `<div class="card auth-box" style="text-align:center"><p
 const pager = (page, pages, mk) => (pages <= 1 ? '' : `<div class="pager">${page > 1 ? `<a class="btn sm" href="${mk(page - 1)}">‹ Trước</a>` : ''}
   <span class="btn sm ghost">Trang ${page}/${pages}</span>${page < pages ? `<a class="btn sm" href="${mk(page + 1)}">Sau ›</a>` : ''}</div>`);
 
-function seriesCard(s) {
-  return `<a class="sc" href="/truyen/${esc(s.slug)}"><div class="thumb"><img loading="lazy" decoding="async" src="${esc(s.cover)}" alt="">
+function seriesCard(s, rank) {
+  return `<a class="sc" href="/truyen/${esc(s.slug)}"><div class="thumb">${rank ? `<span class="rank">${rank}</span>` : ''}<img loading="lazy" decoding="async" src="${esc(s.cover)}" alt="">
     <span class="badge ${esc(s.type)}">${esc(S.site.types[s.type] || s.type)}</span>
     ${s.status === 'completed' ? '<span class="badge green st">Full</span>' : ''}</div>
     <div class="t">${esc(s.title)}</div>
@@ -200,6 +200,7 @@ async function render() {
   cleanups.forEach((f) => f()); cleanups = [];
   closeModal();
   const path = location.pathname;
+  if (window.RVFX) window.RVFX.setReading(path.startsWith('/doc/'));
   for (const a of $$('.nav a')) a.classList.toggle('active', a.getAttribute('href') === path + location.search);
   if (S.site.maintenance && !isAdmin() && path !== '/dang-nhap') return renderMaintenance();
   for (const [re, fn] of routes) {
@@ -243,15 +244,42 @@ async function viewHome(t) {
   if (t !== navToken) return;
   setTitle('');
   const types = Object.entries(S.site.types).map(([k, v]) => `<a class="chip" href="/duyet?type=${k}">${v}</a>`).join('');
+  const feat = d.popular[0] || d.latest[0];
+  const ART = ['/hero/1.webp', '/hero/2.webp'];
   app.innerHTML = `
+    <section class="hero">
+      ${ART.map((u, i) => `<div class="slide ${i ? '' : 'on'}" style="background-image:url('${u}')"></div>`).join('')}
+      <div class="hero-in">
+        <div>
+          <div class="kanji">漫画 · 物語 · 桜</div>
+          <h1>${esc(S.site.name)}</h1>
+          <p>Đọc manga, manhua, manhwa mượt mà. Tự đăng truyện của bạn, kiếm xu từ mỗi chương.</p>
+          <div class="row">
+            <a class="btn primary" href="${feat ? `/truyen/${esc(feat.slug)}` : '/duyet'}">▶ Đọc ngay</a>
+            <a class="btn" href="/dang-truyen/moi">⬆️ Đăng truyện</a>
+          </div>
+          <div class="dots">${ART.map((_, i) => `<button type="button" data-slide="${i}" class="${i ? '' : 'on'}" aria-label="Ảnh ${i + 1}"></button>`).join('')}</div>
+        </div>
+        ${feat ? `<a class="feat" href="/truyen/${esc(feat.slug)}"><img src="${esc(feat.cover)}" alt="">
+          <div><div class="lbl">🔥 Nổi bật</div><div class="nm">${esc(feat.title)}</div>
+          <div class="small muted">${feat.latest ? chapNo(feat.latest.number) : ''} · 👁 ${fmt(feat.views)}</div></div></a>` : ''}
+      </div>
+    </section>
     <div class="row" style="margin-bottom:8px">${types}<a class="chip" href="/duyet?status=completed">Đã hoàn thành</a><a class="chip" href="/duyet?sort=follows">Nhiều theo dõi</a></div>
     ${d.popular.length ? `<div class="section-head"><h2>🔥 Xem nhiều</h2><a href="/duyet?sort=popular">Xem tất cả ›</a></div>
-      <div class="hscroll">${d.popular.map(seriesCard).join('')}</div>` : ''}
+      <div class="hscroll">${d.popular.map((s, i) => seriesCard(s, i + 1)).join('')}</div>` : ''}
     <div class="section-head"><h2>🆕 Mới cập nhật</h2><a href="/duyet">Xem tất cả ›</a></div>
-    ${d.latest.length ? `<div class="grid">${d.latest.map(seriesCard).join('')}</div>`
+    ${d.latest.length ? `<div class="grid">${d.latest.map((s) => seriesCard(s)).join('')}</div>`
       : `<div class="empty card">Chưa có truyện nào. <a href="/dang-truyen/moi" style="color:var(--accent2)">Hãy là người đầu tiên đăng truyện!</a></div>`}
     ${d.newest.length ? `<div class="section-head"><h2>✨ Truyện mới đăng</h2><a href="/duyet?sort=new">Xem tất cả ›</a></div>
-      <div class="hscroll">${d.newest.map(seriesCard).join('')}</div>` : ''}`;
+      <div class="hscroll">${d.newest.map((s) => seriesCard(s)).join('')}</div>` : ''}`;
+  // Banner tự chuyển ảnh mỗi 7 giây
+  let cur = 0;
+  const slides = $$('.hero .slide'); const dots = $$('.hero .dots button');
+  const show = (i) => { cur = (i + slides.length) % slides.length; slides.forEach((x, k) => x.classList.toggle('on', k === cur)); dots.forEach((x, k) => x.classList.toggle('on', k === cur)); };
+  dots.forEach((b) => (b.onclick = () => { show(Number(b.dataset.slide)); clearInterval(timer); timer = setInterval(() => show(cur + 1), 7000); }));
+  let timer = setInterval(() => show(cur + 1), 7000);
+  cleanups.push(() => clearInterval(timer));
 }
 
 /* ================= Duyệt / tìm truyện ================= */
@@ -273,7 +301,7 @@ async function viewBrowse(t) {
       <button class="btn primary">Lọc</button>
     </form>
     <p class="muted small">${fmt(d.total)} truyện</p>
-    ${d.items.length ? `<div class="grid">${d.items.map(seriesCard).join('')}</div>` : '<div class="empty">Không có truyện nào phù hợp.</div>'}
+    ${d.items.length ? `<div class="grid">${d.items.map((s) => seriesCard(s)).join('')}</div>` : '<div class="empty">Không có truyện nào phù hợp.</div>'}
     ${pager(d.page, d.pages, (n) => '/duyet' + qs({ ...p, page: n }))}`;
   const f = $('#flt');
   const submit = () => { const o = Object.fromEntries(new FormData(f)); if (o.sort === 'latest') delete o.sort; go('/duyet' + qs(o)); };
