@@ -366,7 +366,7 @@ router.post('/chapters/:id/buy', requireUser, (req, res) => {
 const imgRouter = express.Router();
 imgRouter.get('/:chapterId/:file', (req, res, next) => {
   const file = String(req.params.file);
-  if (!/^[0-9]{3,}-[A-Za-z0-9_-]+\.webp$/.test(file)) return res.status(404).end();
+  if (!/^[0-9]{3,}-[A-Za-z0-9_-]+\.(webp|jpg|png|gif)$/.test(file)) return res.status(404).end();
   const c = db.prepare('SELECT id, series_id, price, hidden, dir FROM chapters WHERE id = ?').get(Number(req.params.chapterId));
   if (!c) return res.status(404).end();
   const s = db.prepare('SELECT id, uploader_id, hidden, approved FROM series WHERE id = ?').get(c.series_id);

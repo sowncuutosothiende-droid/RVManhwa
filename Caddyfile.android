@@ -1,0 +1,11 @@
+# Dùng trên điện thoại Android (Termux): Termux không mở được cổng 80/443,
+# nên Caddy chạy ở 8080/8443 và modem chuyển 80 -> 8080, 443 -> 8443.
+# Chạy: caddy run --config Caddyfile.android
+{
+	http_port 8080
+	https_port 8443
+}
+thientong.loc.cc {
+	encode gzip
+	reverse_proxy localhost:3000
+}
