@@ -165,6 +165,7 @@ CREATE TABLE IF NOT EXISTS admin_logs (
 /* Cài đặt mặc định (admin sửa được trong trang quản trị). */
 const DEFAULT_SETTINGS = {
   site_name: 'Thiên Tông Truyện',
+  persist: '1',              // 1 = lưu dữ liệu lâu dài; 0 = khởi động lại là xoá sạch
   maintenance: '0',
   maintenance_msg: 'Website đang bảo trì, vui lòng quay lại sau ít phút.',
   announce: '',
@@ -222,4 +223,28 @@ function adminLog(adminId, action, detail) {
     .run(adminId || null, action, String(detail || '').slice(0, 500), Date.now());
 }
 
-module.exports = { db, DATA_DIR, getSettings, setSetting, tx, addCoins, adminLog };
+/* Xoá sạch dữ liệu: truyện, chương, ảnh, bình luận, xu, thành viên thường...
+ * Giữ lại tài khoản admin (để không ai khác chiếm quyền admin) và phần cài đặt. */
+function wipeAll() {
+  tx(() => {
+    for (const t of ['purchases', 'follows', 'history', 'comments', 'reports', 'transactions', 'topups', 'chapters', 'series', 'admin_logs']) {
+      db.exec(`DELETE FROM ${t}`);
+    }
+    db.exec("DELETE FROM users WHERE role != 'admin'");
+    db.exec('UPDATE users SET coins = 0, failed_logins = 0, login_block_until = 0');
+  });
+  for (const d of ['pages', 'covers', 'tmp']) {
+    const dir = path.join(DATA_DIR, d);
+    fs.rmSync(dir, { recursive: true, force: true });
+    fs.mkdirSync(dir, { recursive: true });
+  }
+  db.exec('PRAGMA wal_checkpoint(TRUNCATE); VACUUM;');
+}
+
+/* Đang TẮT lưu dữ liệu: mỗi lần server khởi động là xoá sạch dữ liệu của lần chạy trước. */
+if (getSettings().persist === '0') {
+  wipeAll();
+  console.log('[Lưu dữ liệu: TẮT] Đã xoá sạch dữ liệu của lần chạy trước.');
+}
+
+module.exports = { db, DATA_DIR, getSettings, setSetting, tx, addCoins, adminLog, wipeAll };

@@ -2,7 +2,7 @@
 const fs = require('fs');
 const path = require('path');
 const express = require('express');
-const { db, DATA_DIR, getSettings, setSetting, tx, addCoins, adminLog } = require('./db');
+const { db, DATA_DIR, getSettings, setSetting, tx, addCoins, adminLog, wipeAll } = require('./db');
 const { fail, clean, cache, metrics, hashPassword, plain } = require('./util');
 const { requireAdmin } = require('./auth');
 const { card, CARD_SELECT } = require('./api');
@@ -39,6 +39,7 @@ router.get('/stats', (req, res) => {
 const SETTING_KEYS = {
   site_name: (v) => clean(v, 60) || 'Thiên Tông Truyện',
   maintenance: (v) => (v === true || v === '1' || v === 1 ? '1' : '0'),
+  persist: (v) => (v === true || v === '1' || v === 1 ? '1' : '0'),
   maintenance_msg: (v) => clean(v, 500),
   announce: (v) => clean(v, 300),
   registration_open: (v) => (v === true || v === '1' || v === 1 ? '1' : '0'),
@@ -317,6 +318,16 @@ router.post('/perf/clean-files', (req, res) => {
   sizeCache.at = 0;
   adminLog(req.user.id, 'perf', `Dọn ${removed} file/thư mục rác`);
   res.json({ ok: true, message: `Đã dọn ${removed} file/thư mục ảnh không còn dùng.` });
+});
+
+/* ---------- Xoá sạch dữ liệu ngay (phải gõ XOA để xác nhận) ---------- */
+router.post('/wipe', (req, res) => {
+  if (String(req.body.confirm || '').trim().toUpperCase() !== 'XOA') fail(400, 'Gõ đúng chữ XOA để xác nhận');
+  wipeAll();
+  cache.clear();
+  sizeCache.at = 0;
+  adminLog(req.user.id, 'wipe', 'Xoá sạch toàn bộ dữ liệu');
+  res.json({ ok: true, message: 'Đã xoá sạch dữ liệu. Tài khoản admin và cài đặt được giữ lại.' });
 });
 
 /* ---------- Nhật ký admin ---------- */

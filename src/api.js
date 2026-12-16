@@ -95,7 +95,7 @@ router.get('/site', (req, res) => {
   const me = req.user ? publicUser(db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id)) : null;
   res.json({
     name: st.site_name, announce: st.announce,
-    maintenance: st.maintenance === '1', maintenanceMsg: st.maintenance_msg,
+    maintenance: st.maintenance === '1', maintenanceMsg: st.maintenance_msg, persist: st.persist !== '0',
     registrationOpen: st.registration_open === '1', uploadsOpen: st.uploads_open === '1',
     requireApproval: st.require_approval === '1', coinRate: Number(st.coin_rate),
     maxChapterPrice: Number(st.max_chapter_price), uploaderShare: Number(st.uploader_share),

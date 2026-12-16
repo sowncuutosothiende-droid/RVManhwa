@@ -60,6 +60,45 @@ npm test           # kiểm thử toàn bộ luồng (tự tạo dữ liệu t�
 
 **Tài khoản đăng ký đầu tiên sẽ tự thành admin.** Hãy đăng ký tài khoản của bạn ngay sau khi deploy.
 
+## Chạy trên máy của bạn (dữ liệu lưu ngay trên máy)
+
+1. Cài **Node.js bản LTS (22 trở lên)** tại https://nodejs.org.
+2. Tải code về (nút **Code → Download ZIP** trên GitHub) và giải nén.
+3. **Windows**: bấm đúp `chay-web.bat`. **Linux / macOS / Android (Termux)**: chạy `./chay-web.sh`.
+4. Mở http://localhost:3000 và **đăng ký ngay**: tài khoản đầu tiên là admin.
+
+Mọi dữ liệu (database `app.db`, ảnh bìa, ảnh chương) nằm trong thư mục **`data`** cạnh code. Muốn sao lưu thì chép thư mục đó đi là xong.
+
+### Nút "Lưu dữ liệu" (Admin → Cài đặt & bảo trì)
+
+- **BẬT** (mặc định): tắt máy, mở lại vẫn còn đủ.
+- **TẮT**: từ lần khởi động lại tiếp theo, server **xoá sạch** truyện, chương, ảnh, bình luận, xu và mọi tài khoản thành viên. Mỗi lần khởi động là một website trắng.
+  - Chỉ giữ lại tài khoản admin và phần cài đặt, để người lạ không chiếm được quyền admin.
+  - Khi đang tắt, đầu trang admin có dải cảnh báo màu cam.
+- **Xoá sạch dữ liệu ngay**: xoá hết ngay lập tức, không cần khởi động lại. Phải gõ `XOA` để xác nhận.
+
+Không khôi phục được dữ liệu đã xoá.
+
+### Trỏ tên miền về máy của bạn
+
+Máy phải **bật 24/24** và mạng nhà phải có **IP công khai**.
+
+1. **Kiểm tra IP:** vào trang quản lý modem (thường là 192.168.1.1) xem **WAN IP**, rồi so với IP hiện ở https://api.ipify.org.
+   - Hai số giống nhau là được.
+   - Khác nhau thì nhà mạng đang dùng IP chung (CGNAT). Gọi tổng đài (Viettel/FPT/VNPT) xin **IP tĩnh hoặc IP public**.
+2. **Mở cổng (Port Forwarding)** trên modem: chuyển cổng **80** và **443** về IP nội bộ của máy chạy web, ví dụ `192.168.1.10`.
+3. **Yunamo → quản lý `thientong.loc.cc` → DNS:** thêm bản ghi **A**, Tên `@`, Giá trị = IP công khai ở bước 1.
+4. **Cài HTTPS:** tải **Caddy** tại https://caddyserver.com/download và đặt cạnh file `Caddyfile` có sẵn trong code. Trong thư mục đó chạy:
+   ```
+   caddy run
+   ```
+   Caddy tự lấy chứng chỉ HTTPS miễn phí và chuyển khách vào web ở cổng 3000.
+5. Mở https://thientong.loc.cc.
+
+Lưu ý:
+- Nếu IP nhà mạng thay đổi (IP động), phải sửa lại bản ghi A trên Yunamo.
+- Nhớ cho phép cổng 80/443 trong Windows Firewall.
+
 ## Biến môi trường
 
 | Biến | Mặc định | Ý nghĩa |
