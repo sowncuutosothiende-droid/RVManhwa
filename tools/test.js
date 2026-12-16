@@ -36,13 +36,21 @@ const png = (w, h, color) => sharp({ create: { width: w, height: h, channels: 3,
 const ok = (r, msg) => { assert.ok(r.status >= 200 && r.status < 300, `${msg}: ${r.status} ${JSON.stringify(r.data)}`); return r.data; };
 const step = (s) => console.log('  ✔', s);
 
-(async () => {
-  const srv = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', path.join(__dirname, '..', 'server.js')], {
+async function startServer() {
+  const p = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', path.join(__dirname, '..', 'server.js')], {
     env: { ...process.env, PORT: String(PORT), DATA_DIR: DATA }, stdio: ['ignore', 'pipe', 'inherit'],
   });
+  for (let i = 0; i < 50; i++) { try { await fetch(BASE + '/healthz'); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
+  return p;
+}
+async function stopServer(p) {
+  await new Promise((r) => { p.once('exit', r); p.kill('SIGTERM'); });
+}
+
+(async () => {
+  let srv = await startServer();
   let exitCode = 1;
   try {
-    for (let i = 0; i < 50; i++) { try { await fetch(BASE + '/healthz'); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
 
     const admin = new Client('admin'); const bob = new Client('bob'); const anon = new Client('anon');
 
@@ -173,6 +181,31 @@ const step = (s) => console.log('  ✔', s);
     // --- Xoá ---
     ok(await admin.del(`/api/series/${s.id}`), 'delete series');
     assert.equal(fs.readdirSync(path.join(DATA, 'pages')).length, 0); step('xoá truyện xoá luôn ảnh trên ổ đĩa');
+
+    // --- Bật/tắt lưu dữ liệu ---
+    await stopServer(srv); srv = await startServer();
+    assert.equal(ok(await anon.get('/api/title/' + s2.series.slug), 'persist on').series.title, 'Truyện Chờ Duyệt');
+    step('đang BẬT lưu: khởi động lại server, dữ liệu vẫn còn');
+    assert.equal((await carol.put('/api/admin/settings', { persist: false })).status, 403);
+    ok(await admin.put('/api/admin/settings', { persist: false }), 'persist off');
+    assert.equal(ok(await anon.get('/api/site'), 'site').persist, false);
+    await stopServer(srv); srv = await startServer();
+    assert.equal((await anon.get('/api/title/' + s2.series.slug)).status, 404);
+    assert.equal(ok(await anon.get('/api/series'), 'list').total, 0);
+    assert.equal((await new Client().post('/api/auth/login', { username: 'carol', password: 'carol123' })).status, 401);
+    assert.equal(fs.readdirSync(path.join(DATA, 'covers')).length, 0);
+    const admin2 = new Client();
+    ok(await admin2.post('/api/auth/login', { username: 'sown', password: 'matkhau123' }), 'admin still exists');
+    step('TẮT lưu + khởi động lại: mất sạch truyện, ảnh, thành viên; admin vẫn đăng nhập được');
+    ok(await admin2.put('/api/admin/settings', { persist: true }), 'persist on again');
+    const fd3 = new FormData(); fd3.set('title', 'Truyện Sau Khi Bật Lại');
+    ok(await admin2.req('POST', '/api/series', undefined, { form: fd3 }), 'series 3');
+    await stopServer(srv); srv = await startServer();
+    assert.equal(ok(await anon.get('/api/series'), 'list2').total, 1); step('bật lại lưu: dữ liệu mới được giữ qua khởi động lại');
+    assert.equal((await admin2.post('/api/admin/wipe', { confirm: 'sai' })).status, 400);
+    ok(await admin2.post('/api/admin/wipe', { confirm: 'XOA' }), 'wipe');
+    assert.equal(ok(await admin2.get('/api/me'), 'me after wipe').user.username, 'sown');
+    assert.equal(ok(await anon.get('/api/series'), 'list3').total, 0); step('nút "Xoá sạch ngay" phải gõ XOA mới chạy, chạy xong mất hết truyện');
 
     const spa = await anon.req('GET', '/truyen/abc', undefined, { raw: true });
     assert.match(await spa.text(), /<main id="app"/); step('đường dẫn giao diện trả về trang SPA');

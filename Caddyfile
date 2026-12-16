@@ -1,0 +1,6 @@
+# Caddy: tự lấy chứng chỉ HTTPS miễn phí cho tên miền và chuyển vào web đang chạy ở cổng 3000.
+# Chạy: caddy run   (đặt file này cạnh caddy.exe)
+thientong.loc.cc {
+	encode gzip
+	reverse_proxy localhost:3000
+}

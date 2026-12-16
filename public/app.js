@@ -140,6 +140,9 @@ function renderHeader() {
     an.className = 'announce maint'; an.hidden = false;
     an.innerHTML = `🛠️ Website đang <b>BẬT BẢO TRÌ</b> — chỉ admin vào được. <button class="btn sm" id="maint-off" style="margin-left:8px">Tắt bảo trì</button>`;
     $('#maint-off').onclick = async () => { await setSettings({ maintenance: false }); toast('Đã tắt bảo trì'); };
+  } else if (!S.site.persist && isAdmin()) {
+    an.className = 'announce maint'; an.hidden = false;
+    an.innerHTML = `💾 Đang <b>TẮT LƯU DỮ LIỆU</b> — khởi động lại server là mất sạch. <a class="btn sm" href="/admin/cai-dat" style="margin-left:8px">Bật lại</a>`;
   } else if (S.site.announce) {
     an.className = 'announce'; an.hidden = false; an.textContent = S.site.announce;
   } else an.hidden = true;
@@ -770,6 +773,27 @@ function maintSwitch() {
     <div class="muted small">Khi bật, chỉ admin dùng được website. Người khác thấy thông báo bảo trì.</div></div>
     <button class="btn ${on ? 'primary' : 'warn'}" id="maint-toggle">${on ? 'Tắt bảo trì' : 'Bật bảo trì'}</button></div>`;
 }
+function persistSwitch() {
+  const on = S.site.persist;
+  return `<div class="switch-big ${on ? '' : 'on'}"><div><b style="font-size:17px">💾 Lưu dữ liệu: ${on ? '<span style="color:var(--ok)">ĐANG BẬT</span>' : '<span style="color:var(--warn)">ĐANG TẮT</span>'}</b>
+    <div class="muted small">${on ? 'Truyện, ảnh, tài khoản được lưu vào thư mục <code>data</code> trên máy chạy server, tắt máy mở lại vẫn còn.'
+      : 'Không lưu gì lâu dài: lần tới server khởi động lại sẽ <b>xoá sạch</b> truyện, ảnh, thành viên, xu (chỉ giữ tài khoản admin và cài đặt).'}</div></div>
+    <button class="btn ${on ? 'warn' : 'primary'}" id="persist-toggle">${on ? 'Tắt lưu' : 'Bật lưu'}</button></div>
+    <div class="row" style="margin:-6px 0 16px"><button class="btn sm danger" id="wipe-now">🧨 Xoá sạch dữ liệu ngay bây giờ</button></div>`;
+}
+function bindPersist() {
+  $('#persist-toggle').onclick = async () => {
+    const on = !S.site.persist;
+    if (!on && !await confirmBox('Tắt lưu dữ liệu? Từ giờ, mỗi lần server khởi động lại sẽ <b>mất sạch</b> truyện, ảnh, thành viên và xu. Không khôi phục được.', { okText: 'Tắt lưu', danger: true })) return;
+    try { await setSettings({ persist: on }); toast(on ? 'Đã BẬT lưu dữ liệu' : 'Đã TẮT lưu dữ liệu'); reloadAdmin(); } catch (e) { toastErr(e); }
+  };
+  $('#wipe-now').onclick = async () => {
+    const r = await formBox('🧨 Xoá sạch dữ liệu', `<p>Xoá <b>vĩnh viễn</b> mọi truyện, chương, ảnh, bình luận, xu và tài khoản thành viên. Tài khoản admin và cài đặt được giữ lại.</p>
+      <label class="field"><span>Gõ chữ <b>XOA</b> để xác nhận</span><input class="input" name="confirm" required autocomplete="off"></label>`, { okText: 'Xoá sạch', danger: true });
+    if (!r) return;
+    try { const x = await api('/admin/wipe', { method: 'POST', body: { confirm: r.confirm } }); toast(x.message); await refreshMe(); reloadAdmin(); } catch (e) { toastErr(e); }
+  };
+}
 function bindMaint() {
   $('#maint-toggle').onclick = async () => {
     const on = !S.site.maintenance;
@@ -800,7 +824,7 @@ async function admSettings(box, t) {
   const s = await api('/admin/settings');
   if (t !== navToken) return;
   const chk = (k, label) => `<label class="check"><input type="checkbox" name="${k}" ${s[k] === '1' ? 'checked' : ''}> ${label}</label>`;
-  box.innerHTML = `${maintSwitch()}<form id="setf" class="card">
+  box.innerHTML = `${maintSwitch()}${persistSwitch()}<form id="setf" class="card">
     <label class="field"><span>Thông báo khi bảo trì</span><textarea class="input" name="maintenance_msg" maxlength="500" rows="2">${esc(s.maintenance_msg)}</textarea></label>
     <label class="field"><span>Tên website</span><input class="input" name="site_name" maxlength="60" value="${esc(s.site_name)}"></label>
     <label class="field"><span>Dòng thông báo đầu trang (để trống = ẩn)</span><input class="input" name="announce" maxlength="300" value="${esc(s.announce)}"></label>
@@ -816,7 +840,7 @@ async function admSettings(box, t) {
     </div>
     <label class="field"><span>Thông tin chuyển khoản (hiện ở trang nạp xu)</span><textarea class="input" name="bank_info" rows="4" maxlength="1000">${esc(s.bank_info)}</textarea></label>
     <button class="btn primary">💾 Lưu cài đặt</button></form>`;
-  bindMaint();
+  bindMaint(); bindPersist();
   $('#setf').onsubmit = async (e) => {
     e.preventDefault();
     const o = Object.fromEntries(new FormData(e.target));
