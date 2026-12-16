@@ -276,6 +276,7 @@ td .row { flex-wrap: nowrap; gap: 6px; }
 .fx-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 7px 0; cursor: pointer; font-size: 14px; }
 .fx-row input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--accent); }
 .fx-row input[type=range] { width: 120px; accent-color: var(--accent); }
+.fx-select { background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; font-size: 13px; max-width: 150px; }
 .fx-note-small { font-size: 12px; color: var(--muted); margin-top: 6px; }
 
 @media (max-width: 820px) {
